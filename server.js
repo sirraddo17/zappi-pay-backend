@@ -102,7 +102,14 @@ app.get('/api/owner/summary', async (req, res) => {
   const { ownerKeyOk, buildOwnerSummary } = require('./lib/ownerSummary');
   if (!process.env.OWNER_KEY) return res.status(404).json({ error: 'Not found' });
   if (!ownerKeyOk(req)) return res.status(401).json({ error: 'Wrong key' });
-  try { res.set('Cache-Control', 'no-store'); res.json(await buildOwnerSummary()); }
+  // Cached so the dashboard's regular checks don't keep the database awake:
+  // 2 minutes while people use the app, 30 minutes when it's quiet.
+  try {
+    const ttl = require('./lib/quietClock').isBusy() ? 2 * 60 * 1000 : 30 * 60 * 1000;
+    const c = app.locals.ownerSummary;
+    if (!c || Date.now() - c.at > ttl) app.locals.ownerSummary = { at: Date.now(), body: await buildOwnerSummary() };
+    res.set('Cache-Control', 'no-store'); res.json(app.locals.ownerSummary.body);
+  }
   catch (e) { res.status(500).json({ error: e.message }); }
 });
 
