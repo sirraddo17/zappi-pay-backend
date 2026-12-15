@@ -31,3 +31,21 @@ test('quiet jobs: hourly in the day, every 3 hours at night (Lagos), always when
   assert.equal(clock.tick(night + 181 * MIN), 1, 'night: after 3 hours');
   assert.ok(runs >= 0);
 });
+
+test('only real app use keeps the database awake; quiet + idle closes the connections', async () => {
+  const { EventEmitter } = require('node:events');
+  const clock = require('../lib/quietClock');
+  clock._reset();
+  const call = (path, status = 200, method = 'GET') => { const res = new EventEmitter(); res.statusCode = status; clock.activity({ method, path }, res, () => {}); res.emit('finish'); };
+  call('/api/auth/quick/biometric-options', 200, 'POST');
+  assert.equal(clock.isBusy(), false, 'the quick-login warm-up is not activity');
+  call('/api/wp-admin/setup.php', 404);
+  call('/api/wallet', 401);
+  assert.equal(clock.isBusy(), false, 'bots and failed calls are not activity');
+  assert.equal(clock.maybeSleep(Date.now() + 3 * 60 * 1000), true, 'quiet and idle: connections closed');
+  call('/api/wallet', 200);
+  assert.equal(clock.isBusy(), true, 'a real call wakes it');
+  assert.equal(clock._sleeping(), false);
+  assert.equal(clock.maybeSleep(Date.now() + 3 * 60 * 1000), false, 'busy: stays connected');
+  clock._reset();
+});
