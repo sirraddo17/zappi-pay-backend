@@ -38,7 +38,8 @@ test('only real app use keeps the database awake; quiet + idle closes the connec
   clock._reset();
   const call = (path, status = 200, method = 'GET') => { const res = new EventEmitter(); res.statusCode = status; clock.activity({ method, path }, res, () => {}); res.emit('finish'); };
   call('/api/auth/quick/biometric-options', 200, 'POST');
-  assert.equal(clock.isBusy(), false, 'the quick-login warm-up is not activity');
+  call('/api/owner/summary', 200);
+  assert.equal(clock.isBusy(), false, 'the quick-login warm-up and the owner dashboard are not activity');
   call('/api/wp-admin/setup.php', 404);
   call('/api/wallet', 401);
   assert.equal(clock.isBusy(), false, 'bots and failed calls are not activity');
