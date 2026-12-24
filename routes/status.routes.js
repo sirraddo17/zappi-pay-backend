@@ -76,11 +76,13 @@ async function buildStatus() {
 
 router.get('/status', async (req, res) => {
   try {
-    // Uptime monitors poll this page. While nobody is using the app the
-    // answer is reused for 15 minutes so their checks don't keep the
-    // database awake (1 minute while people are using it).
-    const ttl = require('../lib/quietClock').isBusy() ? 60 * 1000 : 15 * 60 * 1000;
-    if (!cache.body || Date.now() - cache.at > ttl) {
+    // Uptime monitors and the public status page poll this. While people
+    // are using the app the database is awake anyway, so it is refreshed
+    // every minute. While the app is quiet, the last answer is served from
+    // memory and the database is NOT touched, so polling can never keep
+    // Neon awake (it refreshes as soon as someone uses the app again).
+    const busy = require('../lib/quietClock').isBusy();
+    if (!cache.body || (busy && Date.now() - cache.at > 60 * 1000)) {
       cache = { at: Date.now(), body: await buildStatus() };
     }
     res.set('Cache-Control', 'public, max-age=30');

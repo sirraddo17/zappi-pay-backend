@@ -21,14 +21,16 @@ test('quiet jobs: hourly in the day, every 3 hours at night (Lagos), always when
   await settle();
   assert.equal(clock.tick(day + 30 * MIN), 0, 'quiet: not again after 30 min');
   await settle();
-  assert.equal(clock.tick(day + 61 * MIN), 1, 'quiet: again after an hour');
+  assert.equal(clock.tick(day + 61 * MIN), 0, 'quiet: not after an hour');
+  await settle();
+  assert.equal(clock.tick(day + 121 * MIN), 1, 'quiet: again after 2 hours');
   const night = Date.UTC(2099, 0, 6, 0, 0); // 01:00 Lagos
   clock._reset(); clock.every('n', 10 * MIN, () => {}, { firstAfter: 0 });
   assert.equal(clock.tick(night), 1);
   await settle();
-  assert.equal(clock.tick(night + 90 * MIN), 0, 'night: not after 90 min');
+  assert.equal(clock.tick(night + 181 * MIN), 0, 'night: not after 3 hours');
   await settle();
-  assert.equal(clock.tick(night + 181 * MIN), 1, 'night: after 3 hours');
+  assert.equal(clock.tick(night + 361 * MIN), 1, 'night: after 6 hours');
   assert.ok(runs >= 0);
 });
 
@@ -49,4 +51,11 @@ test('only real app use keeps the database awake; quiet + idle closes the connec
   assert.equal(clock._sleeping(), false);
   assert.equal(clock.maybeSleep(Date.now() + 3 * 60 * 1000), false, 'busy: stays connected');
   clock._reset();
+});
+
+test('status page: served from memory while quiet, so monitors never wake the database', () => {
+  const src = require('fs').readFileSync(require('path').join(__dirname, '../routes/status.routes.js'), 'utf8');
+  const route = src.slice(src.indexOf("router.get('/status'"));
+  assert.match(route, /const busy = require\('\.\.\/lib\/quietClock'\)\.isBusy\(\);/);
+  assert.match(route, /if \(!cache\.body \|\| \(busy && Date\.now\(\) - cache\.at > 60 \* 1000\)\)/, 'rebuilt only when busy (or first time)');
 });

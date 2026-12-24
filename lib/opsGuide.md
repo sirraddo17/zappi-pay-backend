@@ -184,7 +184,7 @@ Server IP for every whitelist: **107.173.6.63**. Webhook base: **https://api.zap
 ## Keeping Neon asleep (free plan)
 
 - `npm test` never touches the real database: test/setup.js points it at a fake address and lib/prisma refuses to connect in tests.
-- When nobody is using the app, background jobs run together once an hour (once every 3 hours from midnight to 6am Lagos), so Neon can suspend in between. Change with QUIET_EVERY_MIN / QUIET_NIGHT_MIN in .env.
+- When nobody is using the app, background jobs run together once every 2 hours (once every 6 hours from midnight to 6am Lagos), so Neon can suspend in between. Change with QUIET_EVERY_MIN / QUIET_NIGHT_MIN in .env.
 - Admin pages stop auto-refreshing after 10 minutes with no tap or key press, so an admin window left open doesn't keep the database awake.
 - /api/health never touches the database: point uptime monitors (cron-job.org) at it. /api/status is cached 15 minutes when the app is quiet.
 - In Neon → Computes, set the maximum compute size to 0.25 CU.
@@ -247,3 +247,11 @@ Server IP for every whitelist: **107.173.6.63**. Webhook base: **https://api.zap
 - Admin → 🎨 Ad Studio → ⚡ Quick video: idea → AI lines → the phone/laptop records an ~18-second MP4 with its own QR tag (www.zappipay.com.ng/?vt=<tag>).
 - Results in the same tab ("📊 Which videos worked"): visits, sign-ups, buyers, sales per video. Boost only the videos that bring buyers.
 - No money moves. If the AI is off or over budget, the lines can still be typed by hand from "Write it myself".
+
+
+## Neon compute: what keeps the database awake
+- Neon's free plan counts compute only while the database is awake; it sleeps after 5 minutes with no queries.
+- Awake: people using the app (jobs run at full pace for 15 minutes after any request), payment webhooks, and the quiet-time batch of background jobs (every 2 hours by day, 6 hours at night).
+- The public status page (/api/status) and uptime monitors do NOT wake it while the app is quiet — they get the last answer from memory.
+- Biggest saving: Neon console → Compute → set min and max to 0.25 CU, and "Suspend after" to 5 minutes.
+- To change the quiet spacing: QUIET_EVERY_MIN / QUIET_NIGHT_MIN in .env, then pm2 restart zappi-pay-api --update-env.
