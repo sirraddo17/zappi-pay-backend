@@ -37,3 +37,17 @@ Then point Render's `DATABASE_URL` at the restored database.
 missing ones are added.
 
 **Test a restore once** (into a throwaway Neon branch) so you know it works before you need it.
+
+## Database on the VPS (since Dec 2026)
+
+The database runs on the VPS itself (PostgreSQL 18, database `zappipay`, local connections only), set up with
+`ops/move-db.sh`. Neon is kept as an off-site copy (`BACKUP_DATABASE_URL`).
+
+| Backup | When | Where |
+| - | - | - |
+| Hourly copy | every hour | `/var/backups/zappipay` on the VPS (24 hourly + 14 daily) |
+| Neon copy | twice a day (02:20 and 14:20 Lagos) | the Neon `zappi-pay` project |
+| Locked .zpbak email | nightly | your backup emails (as above) |
+
+`bash ops/move-db.sh status` shows where the database is and the last copies (log: `/var/log/zappipay-db.log`).
+`bash ops/move-db.sh back` points the app at Neon again.
