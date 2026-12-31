@@ -222,13 +222,23 @@ router.post('/vtpass/purchase', requireCustomerAuth, async (req, res) => {
     return res.status(400).json({ error: 'Repeat is not available for this service yet.' });
   }
 
+  // Asked for by a partner app (Oreh): it must be exactly what was asked.
+  let buyRequestId = null;
+  if (req.body.buyRequest) {
+    try { buyRequestId = await require('../lib/buyRequests').check(req.customer.customerId, req.body.buyRequest, { service, billersCode, phone, amount }); } catch (error) {
+      if (error.status) return res.status(error.status).json({ error: error.message, code: error.code });
+      console.error('buy request check failed:', error);
+      return res.status(500).json({ error: 'Something went wrong. Please try again.' });
+    }
+  }
+
   const confirmation = await confirmTransaction(req);
   if (!confirmation.ok) return res.status(confirmation.status).json({ error: confirmation.error, code: confirmation.code });
 
   const input = { service, serviceID, variationCode, billersCode, phone, amount, meterType, quantity: req.body.quantity, intl: req.body.intl, insurance: req.body.insurance, useCashback: Boolean(req.body.useCashback) };
   // Bought through an agent's shop link?
   const shopAgentId = await require('../lib/shop').agentForPurchase(req.customer.customerId, shop).catch(() => null);
-  const result = await performPurchase(req.customer.customerId, { ...input, promoCode, shopAgentId });
+  const result = await performPurchase(req.customer.customerId, { ...input, promoCode, shopAgentId, buyRequestId });
 
   if (result.status === 201 || result.status === 202) {
     const extras = {};
