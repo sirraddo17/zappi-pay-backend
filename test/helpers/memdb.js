@@ -10,6 +10,8 @@ const UNIQUE = {
   customer: [['phone']],
   rewardPool: [['key']],
   waitlistEntry: [['phone']],
+  buyPartner: [['keyHash']],
+  buyRequest: [['partnerId', 'externalRef'], ['orderId']],
 };
 
 const k = (v) => {

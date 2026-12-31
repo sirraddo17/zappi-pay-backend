@@ -697,6 +697,7 @@ model Settings {
   directPayFeeFlat      Decimal @default(50) @db.Decimal(10, 2)
   directPayFeePercent   Decimal @default(1) @db.Decimal(5, 2)
   bulkSmsEnabled        Boolean @default(false)
+  buyRequestsEnabled    Boolean @default(false) // a partner app (Oreh) can send people here to buy airtime or data
   ticketsEnabled        Boolean @default(false)
   moreBillsEnabled      Boolean @default(false)
   smsPublicKey          String?
@@ -2492,6 +2493,40 @@ model ConnectedApp {
 // payments per branch). items: [{ label, bankCode, bankName, accountNumber,
 // accountName, expectedName, nameMismatch, amount, fee, narration, meta }]
 // results: [{ index, status, transferId, reference, walletTxId, error }]
+// Partner apps of the owner (e.g. Oreh) that may send people here to buy
+// airtime or data. Only the hash of the key is kept.
+model BuyPartner {
+  id          String    @id @default(cuid())
+  name        String
+  siteUrl     String
+  callbackUrl String
+  keyHash     String    @unique
+  keyHint     String
+  secretSalt  String
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model BuyRequest {
+  id          String    @id @default(cuid())
+  partnerId   String
+  externalRef String
+  service     String    // AIRTIME | DATA
+  network     String?
+  phone       String
+  amount      Decimal?  @db.Decimal(14, 2)
+  status      String    @default("OPEN") // OPEN, ORDERED (see the order), CANCELLED
+  customerId  String?   // who paid
+  orderId     String?   @unique
+  returnUrl   String
+  expiresAt   DateTime
+  doneAt      DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@unique([partnerId, externalRef])
+}
+
 model PayoutRequest {
   id          String    @id @default(cuid())
   appId       String
